@@ -42,7 +42,7 @@ h3{font-size:1.25rem;margin:30px 0 12px}
 .btn.pri{background:var(--btn);color:var(--btnt)}
 .btn:focus-visible,.tile:focus-visible,.hero:focus-visible,.shot:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
 .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:24px}
-.crop{width:100%;background-repeat:no-repeat;background-color:#fff;border-radius:12px}
+.crop{display:block;width:100%;height:auto;background:#fff;border-radius:12px}
 .cover{text-align:center}
 .cover .top{display:flex;justify-content:flex-end;margin-bottom:14px}
 .sub{font-size:1.15rem;margin:10px 0 4px}
@@ -80,7 +80,7 @@ dialog::backdrop{background:rgba(40,10,25,.72)}
 .dlg h2{font-size:1.5rem}
 .dlg nav{display:flex;flex-direction:column;gap:10px;width:100%}
 .dlg nav .btn,.dlg>.btn{width:100%}
-.lb-img{background-repeat:no-repeat;background-color:#fff;border-radius:14px;width:min(86vw,calc(58vh*var(--r,1)));touch-action:pan-y}
+.lb-img{display:block;max-width:86vw;max-height:58vh;width:auto;height:auto;background:#fff;border-radius:14px;touch-action:pan-y}
 .lb-nav{display:flex;gap:12px;width:100%}.lb-nav .btn{flex:1}
 .dlg p{margin:0;text-align:center}
 @media(min-width:700px){.g4{grid-template-columns:repeat(4,1fr)}.page{padding:42px 40px 32px}}
@@ -102,7 +102,7 @@ dialog::backdrop{background:rgba(40,10,25,.72)}
 </div></dialog>
 <dialog id="lb" aria-label="放大看圖"><div class="dlg">
   <button class="btn" id="lbx" type="button">關閉</button>
-  <div class="lb-img" id="lbimg" role="img"></div>
+  <img class="lb-img" id="lbimg" alt="" draggable="false">
   <p id="lbcap"></p><p id="lbn"></p>
   <div class="lb-nav"><button class="btn" id="lbp" type="button">上一張</button><button class="btn pri" id="lbnx" type="button">下一張</button></div>
 </div></dialog>
@@ -110,6 +110,7 @@ dialog::backdrop{background:rgba(40,10,25,.72)}
 <script>
 /* ===== 資料區：新增作品、章節只要改這裡 ===== */
 const A = f => 'assets/' + encodeURIComponent(f);
+const W = f => 'assets/web/' + f;   // 網頁用的縮小圖放在 assets/web/
 
 // 貼圖大圖：c＝橫向幾格、r＝直向幾格，texts＝有文字的那幾張（從 0 開始數）
 const SHEETS = [
@@ -130,10 +131,10 @@ const SHOTS = [
   {file:'S__639590437.jpg', alt:'動態貼圖編輯畫面'}
 ];
 
-// 照片與截圖只用 CSS 裁切顯示，不修改原圖（x,y,w,h 為原圖像素）
-const PHOTO  = {src:'1021起_美琴_02.jpg', W:1536, H:2730, x:0, y:0, w:1320, h:2150, alt:'ZOE 詠潔手拿手機，比著勝利手勢微笑'};
-const FAMILY = {src:'25-詠潔.png', W:1170, H:2532, x:40, y:1195, w:1090, h:1125, alt:'我們一家人的貼圖'};
-const HERO   = {src:'S__639598598-1.jpg', W:1536, H:1024, x:0, y:0, w:1536, h:1024,
+// 照片、家人貼圖、封面都是從原檔裁切並縮小後的獨立圖檔（原檔保留在 assets/）
+const PHOTO  = {img:W('photo-zoe.jpg'), alt:'ZOE 詠潔手拿手機，比著勝利手勢微笑'};
+const FAMILY = {img:W('family.jpg'), alt:'我們一家人的貼圖'};
+const HERO   = {img:W('hero.jpg'),
   alt:'ZOE 詠潔的 LINE 貼圖，共 8 張：謝謝您、愛泥、沒問題、開會中、讚啦、收到、感動捏、問號'};
 
 // 心得原文（字句不更動）
@@ -166,21 +167,15 @@ const TOC = [['cover','封面'],['about','認識我'],['why','創作初心'],['h
 
 /* ===== 程式區 ===== */
 const tileItem = (si, i, n) => {
-  const s = SHEETS[si], tw = s.w / s.c, th = s.h / s.r, t = s.texts[i];
-  return {src:s.file, W:s.w, H:s.h, x:(i % s.c) * tw, y:Math.floor(i / s.c) * th, w:tw, h:th,
+  const s = SHEETS[si], t = s.texts[i];
+  return {img:W(`s${si + 1}-${i}.jpg`),
           alt:`${s.style}貼圖，第 ${n || i + 1} 張${t ? '，文字：' + t : ''}`};
 };
 const WALL = [];
 SHEETS.forEach((s, si) => s.pick.forEach((idx, k) => WALL.push(tileItem(si, idx, k + 1))));
-const SHOT_ITEMS = SHOTS.map(s => ({src:s.file, W:1191, H:2576, x:0, y:0, w:1191, h:2576, alt:s.alt}));
+const SHOT_ITEMS = SHOTS.map((s, i) => ({img:W(`shot-${i + 1}.jpg`), alt:s.alt}));
 const LISTS = {wall:WALL, hero:[HERO], shots:SHOT_ITEMS, family:[FAMILY]};
-
-const bg = it => {
-  const px = it.W === it.w ? 0 : it.x / (it.W - it.w) * 100;
-  const py = it.H === it.h ? 0 : it.y / (it.H - it.h) * 100;
-  return `background-image:url("${A(it.src)}");background-size:${it.W / it.w * 100}% ${it.H / it.h * 100}%;background-position:${px}% ${py}%;height:0;padding-bottom:${it.h / it.w * 100}%`;
-};
-const crop = it => `<div class="crop" role="img" aria-label="${it.alt}" style="${bg(it)}"></div>`;
+const crop = it => `<img class="crop" src="${it.img}" alt="${it.alt}">`;
 const next = (id, name) => `<div class="row"><a class="btn pri" href="#${id}">下一頁：${name}</a></div>`;
 const nextId = id => { const i = TOC.findIndex(t => t[0] === id); return TOC[i + 1]; };
 
@@ -206,12 +201,12 @@ function wall(n) {
     h += `<h3>${s.label}</h3><div class="grid g4">`;
     for (let k = 0; k < s.pick.length; k++, g++) {
       const it = WALL[g];
-      h += `<button class="tile" type="button" data-lb="wall" data-i="${g}" aria-label="${it.alt}"><div class="crop" aria-hidden="true" style="${bg(it)}"></div></button>`;
+      h += `<button class="tile" type="button" data-lb="wall" data-i="${g}" aria-label="${it.alt}"><img class="crop" src="${it.img}" alt="" loading="lazy"></button>`;
     }
     h += '</div>';
   });
   h += `<h3>我在 LINE 裡編輯貼圖的畫面</h3><div class="shots">` + SHOTS.map((s, i) =>
-    `<figure><button class="shot" type="button" data-lb="shots" data-i="${i}" aria-label="放大：${s.alt}"><img src="${A(s.file)}" alt="${s.alt}" loading="lazy"></button><figcaption>${s.alt}</figcaption></figure>`).join('') +
+    `<figure><button class="shot" type="button" data-lb="shots" data-i="${i}" aria-label="放大：${s.alt}"><img src="${W('shot-' + (i + 1) + '.jpg')}" alt="${s.alt}" loading="lazy"></button><figcaption>${s.alt}</figcaption></figure>`).join('') +
     `</div><p class="note">動態貼圖的編輯畫面（這裡以靜態圖片呈現）</p>`;
   return h + next(n[0], n[1]) + '</section>';
 }
@@ -222,7 +217,7 @@ function render() {
     <h1>不讓年齡限制學習，讓 AI 點亮我的創意人生</h1>
     <p class="sub">一位忙碌職業婦女的 AI LINE 貼圖創作紀錄</p>
     <p class="name">ZOE 詠潔</p>
-    <button class="hero" type="button" data-lb="hero" data-i="0" aria-label="放大：${HERO.alt}"><img src="${A(HERO.src)}" alt="${HERO.alt}"></button>
+    <button class="hero" type="button" data-lb="hero" data-i="0" aria-label="放大：${HERO.alt}"><img src="${HERO.img}" alt="${HERO.alt}"></button>
     <div class="row"><a class="btn pri" href="#about">開始看</a><a class="btn" href="#wall">看貼圖牆</a></div>
   </section>`;
   const about = `<section class="page" id="about"><h2>認識我</h2>
@@ -261,8 +256,7 @@ const lb = document.getElementById('lb'), img = document.getElementById('lbimg')
 let list = [], cur = 0, opener = null, sx = null;
 function show() {
   const it = list[cur];
-  img.style.cssText = bg(it) + `;--r:${it.w / it.h}`;
-  img.setAttribute('aria-label', it.alt);
+  img.src = it.img; img.alt = it.alt;
   document.getElementById('lbcap').textContent = it.alt;
   const many = list.length > 1;
   document.getElementById('lbn').textContent = many ? `第 ${cur + 1} 張，共 ${list.length} 張` : '';
